@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MindFocus - مدرب العقل</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind Config -->
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Tajawal', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                50: '#f0f9ff',
+                100: '#e0f2fe',
+                200: '#bae6fd',
+                300: '#7dd3fc',
+                400: '#38bdf8',
+                500: '#0ea5e9',
+                600: '#0284c7',
+                700: '#0369a1',
+                800: '#075985',
+                900: '#0c4a6e',
+              }
+            }
+          },
+        },
+      }
+    </script>
+
+    <style>
+      body {
+        font-family: 'Tajawal', sans-serif;
+        background-color: #f8fafc;
+      }
+      ::-webkit-scrollbar { width: 8px; }
+      ::-webkit-scrollbar-track { background: #f1f1f1; }
+      ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+      ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+      
+      /* Animations */
+      @keyframes popIn {
+        0% { opacity: 0; transform: scale(0.5) translateY(10px); }
+        70% { transform: scale(1.05); }
+        100% { opacity: 1; transform: scale(1) translateY(0); }
+      }
+    </style>
+
+    <!-- Import Map for React and Libraries -->
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@18.2.0",
+        "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+        "react-router-dom": "https://esm.sh/react-router-dom@6.22.3",
+        "lucide-react": "https://esm.sh/lucide-react@0.344.0",
+        "@google/genai": "https://esm.sh/@google/genai@0.1.1"
+      }
+    }
+    </script>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- Application Logic -->
+    <script type="module">
+        import React, { useState, useEffect, useRef } from 'react';
+        import ReactDOM from 'react-dom/client';
+        import { HashRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+        import { Loader2, BookOpen, CheckCircle2, XCircle, BrainCircuit, Lightbulb, Send, Target, Timer, RefreshCw, ArrowLeft, Home, Bot, Sparkles, Key } from 'lucide-react';
+        import { GoogleGenAI } from "@google/genai";
+
+        // --- Types & Enums (Simulated in JS) ---
+        const ExerciseType = {
+            COMPREHENSION: 'COMPREHENSION',
+            LOGIC: 'LOGIC',
+            FOCUS: 'FOCUS',
+        };
+
+        const Type = {
+            STRING: 'STRING',
+            NUMBER: 'NUMBER',
+            INTEGER: 'INTEGER',
+            BOOLEAN: 'BOOLEAN',
+            ARRAY: 'ARRAY',
+            OBJECT: 'OBJECT'
+        };
+
+        // --- Services ---
+        
+        // API Key Manager
+        const getApiKey = () => localStorage.getItem('GEMINI_API_KEY') || '';
+        const setApiKey = (key) => localStorage.setItem('GEMINI_API_KEY', key);
+
+        const MODEL_NAME = 'gemini-2.0-flash'; // Using a standard stable model name for demo
+
+        // Schemas
+        const comprehensionSchema = {
+            type: Type.OBJECT,
+            properties: {
+                title: { type: Type.STRING },
+                text: { type: Type.STRING },
+                question: { type: Type.STRING },
+                options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                correctOptionIndex: { type: Type.INTEGER },
+                explanation: { type: Type.STRING }
+            },
+            required: ["title", "text", "question", "options", "correctOptionIndex", "explanation"]
+        };
+
+        const logicSchema = {
+            type: Type.OBJECT,
+            properties: {
+                title: { type: Type.STRING },
+                scenario: { type: Type.STRING },
+                question: { type: Type.STRING },
+                hint: { type: Type.STRING },
+                solutionExplanation: { type: Type.STRING }
+            },
+            required: ["title", "scenario", "question", "hint", "solutionExplanation"]
+        };
+
+        const focusSchema = {
+            type: Type.OBJECT,
+            properties: {
+                targetWord: { type: Type.STRING },
+                distractors: { type: Type.ARRAY, items: { type: Type.STRING } },
+                durationSeconds: { type: Type.INTEGER },
+                instruction: { type: Type.STRING }
+            },
+            required: ["targetWord", "distractors", "durationSeconds", "instruction"]
+        };
+
+        const GeminiService = {
+            getClient: () => {
+                const apiKey = getApiKey();
+                if (!apiKey) throw new Error("API Key Missing");
+                return new GoogleGenAI({ apiKey });
+            },
+
+            async generateComprehension() {
+                try {
+                    const ai = this.getClient();
+                    const response = await ai.models.generateContent({
+                        model: MODEL_NAME,
+                        contents: "Generate a deep reading comprehension exercise in Arabic. The text should be challenging and require inference.",
+                        config: {
+                            responseMimeType: "application/json",
+                            responseSchema: comprehensionSchema,
+                            temperature: 0.7,
+                        }
+                    });
+                    return JSON.parse(response.text || '{}');
+                } catch (error) {
+                    console.error("Gemini Error:", error);
+                    throw error;
+                }
+            },
+
+            async generateLogicPuzzle() {
+                try {
+                    const ai = this.getClient();
+                    const response = await ai.models.generateContent({
+                        model: MODEL_NAME,
+                        contents: "Generate a logic puzzle or critical thinking case study in Arabic. It should require deduction.",
+                        config: {
+                            responseMimeType: "application/json",
+                            responseSchema: logicSchema,
+                            temperature: 0.8,
+                        }
+                    });
+                    return JSON.parse(response.text || '{}');
+                } catch (error) {
+                    console.error("Gemini Error:", error);
+                    throw error;
+                }
+            },
+
+            async generateFocusTask() {
+                try {
+                    const ai = this.getClient();
+                    const response = await ai.models.generateContent({
+                        model: MODEL_NAME,
+                        contents: "Generate a focus/attention task data set in Arabic. Examples: Find a specific emotion word among neutral words, or find a specific color name. Provide 15-20 distractors.",
+                        config: {
+                            responseMimeType: "application/json",
+                            responseSchema: focusSchema,
+                            temperature: 0.9,
+                        }
+                    });
+                    return JSON.parse(response.text || '{}');
+                } catch (error) {
+                    console.error("Gemini Error:", error);
+                    throw error;
+                }
+            },
+
+            async getPersonalizedFeedback(userAnswer, context) {
+                try {
+                    const ai = this.getClient();
+                    const response = await ai.models.generateContent({
+                        model: MODEL_NAME,
+                        contents: `You are a wise and calm mental coach. The user was solving this problem: "${context}". The user answered: "${userAnswer}". Provide a short, constructive critique or praise in Arabic. Do not reveal the full answer if it was wrong, just guide them.`,
+                        config: { maxOutputTokens: 150 }
+                    });
+                    return response.text || "أحسنت محاولة جيدة.";
+                } catch (error) {
+                    console.error("Feedback error", error);
+                    return "حدث خطأ في الاتصال بالمدرب الذكي.";
+                }
+            }
+        };
+
+        // --- Components ---
+
+        // API Key Modal
+        const ApiKeyModal = ({ onSave }) => {
+            const [input, setInput] = useState('');
+
+            return React.createElement('div', { className: "fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center z-[100] p-4" },
+                React.createElement('div', { className: "bg-white p-8 rounded-2xl shadow-2xl max-w-md w-full" },
+                    React.createElement('div', { className: "flex items-center gap-2 text-brand-600 mb-4" },
+                        React.createElement(Key, { className: "w-6 h-6" }),
+                        React.createElement('h2', { className: "text-xl font-bold" }, "إعداد مفتاح Gemini API")
+                    ),
+                    React.createElement('p', { className: "text-slate-600 mb-6 text-sm leading-relaxed" },
+                        "للحفاظ على الخصوصية، يعمل هذا الموقع باستخدام مفتاح API الخاص بك. يتم حفظ المفتاح في متصفحك فقط ولا يتم إرساله لأي خادم آخر.",
+                        React.createElement('br'),
+                        React.createElement('a', { href: "https://aistudio.google.com/app/apikey", target: "_blank", className: "text-brand-600 underline mt-2 inline-block hover:text-brand-700" }, "احصل على مفتاح مجاني من هنا")
+                    ),
+                    React.createElement('input', {
+                        type: "password",
+                        value: input,
+                        onChange: (e) => setInput(e.target.value),
+                        placeholder: "لصق مفتاح API هنا...",
+                        className: "w-full p-3 border border-slate-300 rounded-xl mb-4 focus:ring-2 focus:ring-brand-500 outline-none dir-ltr"
+                    }),
+                    React.createElement('button', {
+                        onClick: () => { if(input.trim()) onSave(input.trim()); },
+                        className: "w-full bg-brand-600 text-white py-3 rounded-xl font-bold hover:bg-brand-700 transition"
+                    }, "حفظ وبدء التمرين")
+                )
+            );
+        };
+
+        const LoadingState = ({ message = "جاري تحضير التمرين..." }) => {
+            return React.createElement('div', { className: "flex flex-col items-center justify-center h-64 text-slate-500 animate-in fade-in duration-500" },
+                React.createElement(Loader2, { className: "w-10 h-10 mb-4 animate-spin text-brand-600" }),
+                React.createElement('p', { className: "text-lg font-medium" }, message),
+                React.createElement('p', { className: "text-sm mt-2 opacity-75" }, "يقوم الذكاء الاصطناعي بإعداد تحدي خاص لك")
+            );
+        };
+
+        const AICoachFeedback = ({ feedback, isVisible, type = 'result' }) => {
+            if (!isVisible) return null;
+            return React.createElement('div', { className: `mt-6 p-4 rounded-xl border ${type === 'hint' ? 'bg-amber-50 border-amber-200' : 'bg-brand-50 border-brand-200'} transition-all duration-500 transform translate-y-0 opacity-100` },
+                React.createElement('div', { className: "flex items-start gap-3" },
+                    React.createElement('div', { className: `p-2 rounded-full ${type === 'hint' ? 'bg-amber-100 text-amber-600' : 'bg-brand-100 text-brand-600'}` },
+                        type === 'hint' ? React.createElement(Sparkles, { size: 20 }) : React.createElement(Bot, { size: 20 })
+                    ),
+                    React.createElement('div', { className: "flex-1" },
+                        React.createElement('h4', { className: `font-bold text-sm mb-1 ${type === 'hint' ? 'text-amber-800' : 'text-brand-800'}` },
+                            type === 'hint' ? 'تلميح ذكي' : 'المدرب الذكي'
+                        ),
+                        React.createElement('p', { className: "text-slate-700 leading-relaxed text-sm md:text-base whitespace-pre-line" }, feedback)
+                    )
+                )
+            );
+        };
+
+        // Views
+        const ComprehensionView = () => {
+            const [data, setData] = useState(null);
+            const [loading, setLoading] = useState(true);
+            const [selectedOption, setSelectedOption] = useState(null);
+            const [showResult, setShowResult] = useState(false);
+
+            const fetchExercise = async () => {
+                setLoading(true);
+                setShowResult(false);
+                setSelectedOption(null);
+                try {
+                    const result = await GeminiService.generateComprehension();
+                    setData(result);
+                } catch (e) {
+                    console.error(e);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            useEffect(() => { fetchExercise(); }, []);
+
+            if (loading) return React.createElement(LoadingState, { message: "جاري كتابة النص التحليلي..." });
+            if (!data) return React.createElement('div', { className: "text-center p-10" }, "حدث خطأ. يرجى التأكد من مفتاح API والمحاولة مجدداً.");
+
+            return React.createElement('div', { className: "max-w-3xl mx-auto px-4 pb-20" },
+                React.createElement('div', { className: "mb-8 flex items-center gap-3 text-brand-700" },
+                    React.createElement(BookOpen, { className: "w-6 h-6" }),
+                    React.createElement('h2', { className: "text-2xl font-bold" }, "الفهم العميق")
+                ),
+                React.createElement('div', { className: "bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200 mb-8 leading-loose text-lg text-slate-800" },
+                    React.createElement('h3', { className: "font-bold text-xl mb-4 text-brand-900" }, data.title),
+                    React.createElement('p', null, data.text)
+                ),
+                React.createElement('div', { className: "bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200" },
+                    React.createElement('h3', { className: "font-bold text-lg mb-6 text-slate-900 border-b border-slate-100 pb-4" }, data.question),
+                    React.createElement('div', { className: "space-y-3" },
+                        data.options.map((option, idx) => {
+                            let itemClass = "w-full text-right p-4 rounded-xl border-2 transition-all flex items-center justify-between ";
+                            if (showResult) {
+                                if (idx === data.correctOptionIndex) itemClass += "border-green-500 bg-green-50 text-green-900";
+                                else if (idx === selectedOption) itemClass += "border-red-500 bg-red-50 text-red-900";
+                                else itemClass += "border-slate-100 opacity-50";
+                            } else {
+                                if (selectedOption === idx) itemClass += "border-brand-500 bg-brand-50 text-brand-900 cursor-pointer";
+                                else itemClass += "border-slate-100 hover:border-brand-200 hover:bg-slate-50 cursor-pointer";
+                            }
+                            return React.createElement('button', {
+                                key: idx,
+                                onClick: () => !showResult && setSelectedOption(idx),
+                                disabled: showResult,
+                                className: itemClass
+                            },
+                                React.createElement('span', null, option),
+                                showResult && idx === data.correctOptionIndex && React.createElement(CheckCircle2, { className: "text-green-600", size: 20 }),
+                                showResult && idx === selectedOption && idx !== data.correctOptionIndex && React.createElement(XCircle, { className: "text-red-600", size: 20 })
+                            );
+                        })
+                    ),
+                    !showResult ? React.createElement('button', {
+                        onClick: () => selectedOption !== null && setShowResult(true),
+                        disabled: selectedOption === null,
+                        className: `mt-8 w-full py-3 rounded-xl font-bold text-lg transition-colors ${selectedOption !== null ? 'bg-brand-600 text-white hover:bg-brand-700 shadow-lg' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`
+                    }, "تحقق من الإجابة") : React.createElement('button', {
+                        onClick: fetchExercise,
+                        className: "mt-8 w-full py-3 rounded-xl font-bold text-lg bg-slate-800 text-white hover:bg-slate-900 shadow-lg transition-colors"
+                    }, "التمرين التالي"),
+                    React.createElement(AICoachFeedback, { isVisible: showResult, feedback: data.explanation })
+                )
+            );
+        };
+
+        const LogicView = () => {
+            const [data, setData] = useState(null);
+            const [loading, setLoading] = useState(true);
+            const [userAnswer, setUserAnswer] = useState('');
+            const [showHint, setShowHint] = useState(false);
+            const [showSolution, setShowSolution] = useState(false);
+            const [coachFeedback, setCoachFeedback] = useState(null);
+            const [analyzing, setAnalyzing] = useState(false);
+
+            const fetchExercise = async () => {
+                setLoading(true);
+                setUserAnswer(''); setShowHint(false); setShowSolution(false); setCoachFeedback(null);
+                try {
+                    const result = await GeminiService.generateLogicPuzzle();
+                    setData(result);
+                } catch (e) { console.error(e); } finally { setLoading(false); }
+            };
+
+            useEffect(() => { fetchExercise(); }, []);
+
+            const handleSubmit = async () => {
+                if (!userAnswer.trim()) return;
+                setAnalyzing(true);
+                if (data) {
+                    const feedback = await GeminiService.getPersonalizedFeedback(userAnswer, data.scenario + " " + data.question);
+                    setCoachFeedback(feedback);
+                }
+                setAnalyzing(false);
+            };
+
+            if (loading) return React.createElement(LoadingState, { message: "جاري تصميم لغز منطقي..." });
+            if (!data) return React.createElement('div', { className: "text-center p-10" }, "خطأ في التحميل.");
+
+            return React.createElement('div', { className: "max-w-3xl mx-auto px-4 pb-20" },
+                React.createElement('div', { className: "mb-8 flex items-center gap-3 text-purple-700" },
+                    React.createElement(BrainCircuit, { className: "w-6 h-6" }),
+                    React.createElement('h2', { className: "text-2xl font-bold" }, "التحليل المنطقي")
+                ),
+                React.createElement('div', { className: "bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200 mb-6" },
+                    React.createElement('div', { className: "flex justify-between items-start mb-4" },
+                        React.createElement('h3', { className: "font-bold text-xl text-purple-900" }, data.title),
+                        React.createElement('button', { onClick: () => setShowHint(!showHint), className: "text-amber-500 hover:text-amber-600" },
+                            React.createElement(Lightbulb, { className: showHint ? "fill-current" : "" })
+                        )
+                    ),
+                    React.createElement('p', { className: "text-lg text-slate-800 leading-loose mb-6" }, data.scenario),
+                    React.createElement('div', { className: "bg-slate-50 p-4 rounded-xl border border-slate-200 mb-6" },
+                        React.createElement('p', { className: "font-bold text-slate-900" }, "المطلوب:"),
+                        React.createElement('p', { className: "text-slate-700" }, data.question)
+                    ),
+                    React.createElement(AICoachFeedback, { isVisible: showHint, feedback: data.hint, type: "hint" }),
+                    !showSolution && React.createElement('div', { className: "mt-6" },
+                        React.createElement('label', { className: "block text-sm font-medium text-slate-600 mb-2" }, "تحليلك:"),
+                        React.createElement('div', { className: "relative" },
+                            React.createElement('textarea', {
+                                value: userAnswer,
+                                onChange: (e) => setUserAnswer(e.target.value),
+                                className: "w-full p-4 rounded-xl border border-slate-300 focus:border-purple-500 focus:ring-1 outline-none min-h-[120px]",
+                                placeholder: "اكتب استنتاجك هنا..."
+                            }),
+                            React.createElement('button', {
+                                onClick: handleSubmit,
+                                disabled: analyzing || !userAnswer.trim(),
+                                className: "absolute bottom-4 left-4 p-2 bg-purple-600 text-white rounded-full hover:bg-purple-700 disabled:bg-slate-300"
+                            }, analyzing ? React.createElement('div', { className: "w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" }) : React.createElement(Send, { size: 20 }))
+                        )
+                    ),
+                    coachFeedback && !showSolution && React.createElement('div', { className: "mt-6 animate-in slide-in-from-bottom-2" },
+                        React.createElement(AICoachFeedback, { isVisible: true, feedback: coachFeedback }),
+                        React.createElement('button', {
+                            onClick: () => setShowSolution(true),
+                            className: "mt-4 w-full py-2 text-slate-500 hover:text-purple-600 text-sm font-medium underline"
+                        }, "كشف الحل الكامل")
+                    ),
+                    showSolution && React.createElement('div', { className: "mt-8 pt-8 border-t border-slate-100 animate-in fade-in" },
+                        React.createElement('h4', { className: "font-bold text-green-700 mb-2" }, "الحل النموذجي:"),
+                        React.createElement('p', { className: "text-slate-700 leading-relaxed whitespace-pre-line" }, data.solutionExplanation),
+                        React.createElement('button', { onClick: fetchExercise, className: "mt-8 w-full py-3 rounded-xl font-bold text-lg bg-slate-800 text-white hover:bg-slate-900 shadow-lg" }, "اللغز التالي")
+                    )
+                )
+            );
+        };
+
+        const FocusView = () => {
+            const [data, setData] = useState(null);
+            const [loading, setLoading] = useState(true);
+            const [items, setItems] = useState([]);
+            const [gameStatus, setGameStatus] = useState('intro');
+            const [timeLeft, setTimeLeft] = useState(0);
+            const timerRef = useRef(null);
+
+            const fetchExercise = async () => {
+                setLoading(true); setGameStatus('intro');
+                try {
+                    const result = await GeminiService.generateFocusTask();
+                    setData(result);
+                    const allItems = [...result.distractors, result.targetWord].sort(() => Math.random() - 0.5);
+                    setItems(allItems);
+                    setTimeLeft(result.durationSeconds);
+                } catch (e) { console.error(e); } finally { setLoading(false); }
+            };
+
+            useEffect(() => { fetchExercise(); return () => stopTimer(); }, []);
+
+            const startTimer = () => {
+                if (timerRef.current) clearInterval(timerRef.current);
+                timerRef.current = window.setInterval(() => {
+                    setTimeLeft((prev) => {
+                        if (prev <= 1) { stopTimer(); setGameStatus('lost'); return 0; }
+                        return prev - 1;
+                    });
+                }, 1000);
+            };
+
+            const stopTimer = () => {
+                if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+            };
+
+            const startGame = () => { setGameStatus('playing'); startTimer(); };
+
+            const handleItemClick = (word) => {
+                if (gameStatus !== 'playing' || !data) return;
+                if (word === data.targetWord) { stopTimer(); setGameStatus('won'); }
+                else { setTimeLeft((prev) => Math.max(0, prev - 2)); }
+            };
+
+            if (loading) return React.createElement(LoadingState, { message: "جاري إعداد اختبار التركيز..." });
+            if (!data) return React.createElement('div', { className: "text-center p-10" }, "خطأ في التحميل.");
+
+            return React.createElement('div', { className: "max-w-4xl mx-auto px-4 pb-20" },
+                React.createElement('div', { className: "mb-6 flex justify-between items-center text-teal-700" },
+                    React.createElement('div', { className: "flex items-center gap-3" },
+                        React.createElement(Target, { className: "w-6 h-6" }),
+                        React.createElement('h2', { className: "text-2xl font-bold" }, "تدريب التركيز")
+                    ),
+                    gameStatus === 'playing' && React.createElement('div', { className: `flex items-center gap-2 font-mono text-xl font-bold ${timeLeft < 5 ? 'text-red-600 animate-pulse' : 'text-teal-600'}` },
+                        React.createElement(Timer, { className: "w-5 h-5" }),
+                        React.createElement('span', null, `00:${timeLeft.toString().padStart(2, '0')}`)
+                    )
+                ),
+                gameStatus === 'intro' && React.createElement('div', { className: "bg-white p-8 rounded-2xl shadow-lg border border-teal-100 text-center max-w-lg mx-auto mt-10 animate-in fade-in zoom-in duration-500" },
+                    React.createElement('h3', { className: "text-2xl font-bold mb-4 text-slate-800" }, "المهمة المطلوبة"),
+                    React.createElement('p', { className: "text-lg text-slate-600 mb-6" }, data.instruction, " ", React.createElement('span', { className: "font-bold text-teal-600" }, `"${data.targetWord}"`)),
+                    React.createElement('div', { className: "bg-teal-50 p-4 rounded-xl mb-8 text-sm text-teal-800" }, `لديك ${data.durationSeconds} ثانية فقط. الضغط الخاطئ يخصم من الوقت!`),
+                    React.createElement('button', { onClick: startGame, className: "w-full py-4 bg-teal-600 text-white rounded-xl font-bold text-lg hover:bg-teal-700 transition shadow-md hover:scale-105 active:scale-95" }, "ابدأ التحدي")
+                ),
+                gameStatus === 'playing' && React.createElement('div', { className: "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3" },
+                    items.map((word, idx) => React.createElement('button', {
+                        key: idx,
+                        onClick: () => handleItemClick(word),
+                        style: { animation: `popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards`, animationDelay: `${idx * 0.05}s`, opacity: 0 },
+                        className: "h-24 md:h-28 rounded-xl bg-white border border-slate-200 shadow-sm transition-all duration-200 flex items-center justify-center text-lg md:text-xl font-medium text-slate-700 hover:border-teal-400 hover:bg-teal-50 hover:text-teal-800 hover:shadow-lg hover:scale-105 hover:-translate-y-1 active:scale-95 active:translate-y-0 cursor-pointer"
+                    }, word))
+                ),
+                (gameStatus === 'won' || gameStatus === 'lost') && React.createElement('div', { className: "fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50 backdrop-blur-sm animate-in fade-in" },
+                    React.createElement('div', { className: "bg-white p-8 rounded-2xl shadow-2xl max-w-md w-full text-center animate-in zoom-in duration-300" },
+                        React.createElement('div', { className: `w-20 h-20 rounded-full mx-auto flex items-center justify-center mb-4 ${gameStatus === 'won' ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}` },
+                            gameStatus === 'won' ? React.createElement(Target, { size: 40 }) : React.createElement(Timer, { size: 40 })
+                        ),
+                        React.createElement('h3', { className: "text-3xl font-bold mb-2 text-slate-900" }, gameStatus === 'won' ? 'تركيز ممتاز!' : 'انتهى الوقت'),
+                        React.createElement('p', { className: "text-slate-600 mb-8" }, gameStatus === 'won' ? `وجدت الكلمة "${data.targetWord}" والوقت المتبقي ${timeLeft} ثانية.` : `لم تتمكن من العثور على "${data.targetWord}" في الوقت المحدد.`),
+                        React.createElement('button', { onClick: fetchExercise, className: "flex items-center justify-center gap-2 w-full py-4 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition hover:scale-105 active:scale-95 shadow-lg" }, React.createElement(RefreshCw, { size: 20 }), React.createElement('span', null, "تمرين جديد"))
+                    )
+                )
+            );
+        };
+
+        const Dashboard = ({ onSelect }) => {
+            const cards = [
+                { type: ExerciseType.COMPREHENSION, title: 'الفهم العميق', desc: 'تحليل نصوص معقدة واستنتاج المعاني الخفية', icon: BookOpen, color: 'bg-blue-50 text-blue-600 border-blue-200 hover:border-blue-400', btnColor: 'bg-blue-600 hover:bg-blue-700' },
+                { type: ExerciseType.LOGIC, title: 'التحليل المنطقي', desc: 'ألغاز وسيناريوهات تتطلب تفكير نقدي واستدلال', icon: BrainCircuit, color: 'bg-purple-50 text-purple-600 border-purple-200 hover:border-purple-400', btnColor: 'bg-purple-600 hover:bg-purple-700' },
+                { type: ExerciseType.FOCUS, title: 'تمارين التركيز', desc: 'تحديات بصرية سريعة لرفع مستوى الانتباه', icon: Target, color: 'bg-teal-50 text-teal-600 border-teal-200 hover:border-teal-400', btnColor: 'bg-teal-600 hover:bg-teal-700' }
+            ];
+
+            return React.createElement('div', { className: "max-w-5xl mx-auto px-4 pt-8 pb-20" },
+                React.createElement('header', { className: "mb-12 text-center" },
+                    React.createElement('h1', { className: "text-4xl md:text-5xl font-black text-slate-900 mb-4 tracking-tight" }, "Mind", React.createElement('span', { className: "text-brand-600" }, "Focus")),
+                    React.createElement('p', { className: "text-xl text-slate-500 max-w-2xl mx-auto" }, "مدربك الشخصي لتقوية العقل. اختر مسار التدريب اليوم.")
+                ),
+                React.createElement('div', { className: "grid md:grid-cols-3 gap-6" },
+                    cards.map((card) => React.createElement('div', { key: card.title, className: `group relative p-8 rounded-3xl border-2 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 ${card.color} bg-white` },
+                        React.createElement('div', { className: `w-14 h-14 rounded-2xl flex items-center justify-center mb-6 ${card.color.split(' ')[0]} ${card.color.split(' ')[1]}` }, React.createElement(card.icon, { size: 32 })),
+                        React.createElement('h3', { className: "text-2xl font-bold text-slate-900 mb-3 group-hover:text-brand-900 transition-colors" }, card.title),
+                        React.createElement('p', { className: "text-slate-600 mb-8 leading-relaxed h-20" }, card.desc),
+                        React.createElement('button', { onClick: () => onSelect(card.type), className: `w-full py-4 rounded-xl text-white font-bold flex items-center justify-center gap-2 shadow-md transition-all ${card.btnColor}` }, React.createElement('span', null, "ابدأ التمرين"), React.createElement(ArrowLeft, { size: 20 }))
+                    ))
+                ),
+                React.createElement('footer', { className: "mt-20 text-center text-slate-400 text-sm" },
+                    React.createElement('p', null, "يعمل بواسطة Google Gemini • تم التطوير للتدريب الشخصي")
+                )
+            );
+        };
+
+        const AppContent = () => {
+            const navigate = useNavigate();
+            const location = useLocation();
+            const [apiKey, setKey] = useState(getApiKey());
+
+            const handleSelectExercise = (type) => {
+                switch(type) {
+                    case ExerciseType.COMPREHENSION: navigate('/comprehension'); break;
+                    case ExerciseType.LOGIC: navigate('/logic'); break;
+                    case ExerciseType.FOCUS: navigate('/focus'); break;
+                }
+            };
+
+            const isHome = location.pathname === '/';
+
+            return React.createElement('div', { className: "min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-brand-200 selection:text-brand-900" },
+                !apiKey && React.createElement(ApiKeyModal, { onSave: (k) => { setApiKey(k); setKey(k); } }),
+                !isHome && React.createElement('nav', { className: "fixed top-0 left-0 right-0 bg-white/80 backdrop-blur-md border-b border-slate-200 z-50 h-16 flex items-center px-4 md:px-8 justify-between" },
+                    React.createElement('div', { className: "font-bold text-xl tracking-tight cursor-pointer", onClick: () => navigate('/') }, "Mind", React.createElement('span', { className: "text-brand-600" }, "Focus")),
+                    React.createElement('button', { onClick: () => navigate('/'), className: "p-2 hover:bg-slate-100 rounded-full text-slate-600 transition-colors", title: "العودة للرئيسية" }, React.createElement(Home, { size: 24 }))
+                ),
+                React.createElement('main', { className: `${!isHome ? 'pt-24' : ''} animate-in fade-in duration-500` },
+                    React.createElement(Routes, null,
+                        React.createElement(Route, { path: "/", element: React.createElement(Dashboard, { onSelect: handleSelectExercise }) }),
+                        React.createElement(Route, { path: "/comprehension", element: React.createElement(ComprehensionView) }),
+                        React.createElement(Route, { path: "/logic", element: React.createElement(LogicView) }),
+                        React.createElement(Route, { path: "/focus", element: React.createElement(FocusView) })
+                    )
+                )
+            );
+        };
+
+        const App = () => React.createElement(HashRouter, null, React.createElement(AppContent));
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(React.createElement(React.StrictMode, null, React.createElement(App)));
+    </script>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
